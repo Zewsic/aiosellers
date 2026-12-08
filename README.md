@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/release/python-3120/)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
-Asynchronous Python wrapper for working with digital trading platforms. Implemented modules: **PlayerOK** and **FunPay**.
+Asynchronous Python wrapper for working with digital trading platforms. Implemented modules: **PlayerOK**, **FunPay** and **GGSel**.
 
 ![Python](logo.png)
 
@@ -33,7 +33,11 @@ Token can be passed to the constructor or via environment variable:
 ```bash
 export PLAYEROK_ACCESS_TOKEN="your_token_here"
 export FUNPAY_GOLDEN_KEY="your_golden_key"
+export GGSEL_API_KEY="your_seller_api_key"
+export GGSEL_SELLER_ID="123456"
 ```
+
+GGSel issues the api key on the seller admin page (`API` section). `seller_id` is only needed for V1 calls: the client signs a login request with the same key and caches the token.
 
 ---
 
@@ -71,6 +75,33 @@ async def main():
 asyncio.run(main())
 ```
 
+## Quick Start: GGSel
+
+```python
+import asyncio
+from aiosellers.ggsel import GGSel
+from aiosellers.ggsel.schemas import OfferBody
+
+async def main():
+    async with GGSel() as client:
+        balance = await client.account.balance()
+        print(f"free: {balance.amount_t_free} WMT")
+
+        page = await client.offers.list(limit=10)
+        for offer in page.data:
+            print(offer.id, offer.status, offer.title_ru, offer.price)
+
+        async for offer in client.offers.iter(status="active"):
+            print("active", offer.id)
+
+        created = await client.offers.create(
+            OfferBody(title_ru="1000 гемов", price=199.0, category_id=1337)
+        )
+        await client.products.create(created.id, ["CODE-1", "CODE-2"])
+
+asyncio.run(main())
+```
+
 ---
 
 ## Examples
@@ -92,10 +123,17 @@ Runnable samples are in [`examples/`](examples/).
 | [`funpay_bot.py`](examples/funpay_bot.py) | New order and a chat reply |
 | [`funpay_reviews.py`](examples/funpay_reviews.py) | Reply to a new review |
 | [`funpay_backtest.py`](examples/funpay_backtest.py) | Replay saved chat history |
+| [`ggsel_offers.py`](examples/ggsel_offers.py) | Active offers with price and stock |
+| [`ggsel_publish.py`](examples/ggsel_publish.py) | Create an offer, fill stock, pause it |
+| [`ggsel_orders.py`](examples/ggsel_orders.py) | Last sales, invoice card, unique code |
+| [`ggsel_chats.py`](examples/ggsel_chats.py) | Unread chats, history, a reply |
+| [`ggsel_goods.py`](examples/ggsel_goods.py) | V1 goods list, product card, bulk price |
+| [`ggsel_advertising.py`](examples/ggsel_advertising.py) | Bid cost, current bids, a new bid |
 
 ```bash
 uv run python examples/playerok_account.py
 uv run python examples/funpay_account.py
+uv run python examples/ggsel_offers.py
 ```
 
 ---
@@ -111,6 +149,35 @@ uv run python examples/funpay_account.py
 | **Chats**              |    ✅    |     ✅      |
 | **Transactions**       |    ✅    |     ✅      |
 | **Event Feed**         |    ✅    |     ✅      |
+
+---
+
+## Development Status: GGSel
+
+Two API versions live behind one client. V2 covers the catalogue; V1 keeps
+the account, orders, chats, reviews and the legacy goods endpoints.
+
+| Area | Endpoints | Client |
+|:-----|:---------:|:-------|
+| **Offers** (`v2/offers`) | list, get, create, patch, batch activate/pause/delete | `client.offers` |
+| **Products** (`v2/offers/{id}/products`, `.../splitted_products`) | list, create, archive, splitted stock | `client.products` |
+| **Options** (`v2/offers/{id}/options`) | list, view, create many, archive, visibility, variants | `client.options` |
+| **Categories** (`v2/categories`, `api/categories`) | list, search, V1 tree | `client.categories` |
+| **Advertising** (`v2/advertising`) | bid costs, bids, bid templates | `client.advertising` |
+| **Async jobs** (`v2/async_job_results`) | get, wait, follow a batch answer | `client.jobs` |
+| **Account** (`api/sellers/account`) | login, balance, receipts | `client.account` |
+| **Orders** (`api/seller-last-sales`, `api/purchase/info`, `api/purchases/unique-code`) | last sales, invoice, unique code | `client.orders` |
+| **Chats** (`api/debates/v2`) | chats, history, send text or image | `client.chats` |
+| **Reviews** (`api/reviews`) | list, totals | `client.reviews` |
+| **Goods** (`api/products`, `api/seller-goods`, `api/product/edit`) | list, card, seller goods, bulk prices, search | `client.goods` |
+
+Every list answer is a `Page` with `data` and `pagination`; `has_next_page`
+drives the `iter*` helpers. Batch calls return a `job_id`; `client.jobs.wait`
+polls it to `completed` or `failed`.
+
+Errors: `UnauthorizedError` (401/403), `RateLimitedError` (429, retried),
+`ApiError` with `code`/`entity` (V2 `errors` list), `RequestFailedError`
+(V1 `retval`/`retdesc` and transport failures).
 
 ---
 
