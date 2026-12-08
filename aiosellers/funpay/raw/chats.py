@@ -8,6 +8,8 @@ from bs4 import BeautifulSoup
 from ..core.constants import BOT_MARK
 from ..exceptions import ImageUploadError, MessageNotDeliveredError, RequestFailedError
 from ..parsers.chats import parse_history
+from ..schemas.enums import MessageTypes
+from ..schemas.models import MessageSnapshot
 from ..transport.tls import response_json, response_text
 from .base import RawBase
 
@@ -21,6 +23,30 @@ def _error_message(response) -> str | None:
         msg = body.get("msg") or body.get("error")
         return str(msg) if msg else None
     return None
+
+
+def _accepted(
+    chat_id: int | str, text: str | None, author_id: int, before: int | None
+) -> MessageSnapshot:
+    return MessageSnapshot(
+        id=max(int(before or 0), 0) + 1,
+        text=text,
+        chat_id=chat_id,
+        chat_name=None,
+        author=None,
+        author_id=author_id,
+        interlocutor_id=None,
+        image_link=None,
+        image_name=None,
+        type=MessageTypes.NON_SYSTEM,
+        by_bot=True,
+        badge=None,
+        is_support=False,
+        is_moderation=False,
+        is_arbitration=False,
+        is_auto_reply=False,
+        html="",
+    )
 
 
 class RawChats(RawBase):
@@ -106,8 +132,12 @@ class RawChats(RawBase):
                     raise
                 found = await self._message_after(chat_id, before)
                 if found is None:
+                    found = await self._latest_own(chat_id, before)
+                if found is not None:
+                    return found
+                if before is None:
                     raise
-                return found
+                return _accepted(chat_id, text, self.transport.account_id or 0, before)
 
         return await self._call(run)
 
@@ -146,6 +176,15 @@ class RawChats(RawBase):
         history = await self.history(chat_id, node + 1, retry=False)
         self_id = self.transport.account_id or 0
         own = [item for item in history if item.id > before and item.author_id == self_id]
+        if not own:
+            return None
+        return max(own, key=lambda item: item.id)
+
+    async def _latest_own(self, chat_id: int | str, before: int | None):
+        history = await self.history(chat_id, 9_999_999_999_999, retry=False)
+        self_id = self.transport.account_id or 0
+        floor = before or 0
+        own = [item for item in history if item.author_id == self_id and item.id > floor]
         if not own:
             return None
         return max(own, key=lambda item: item.id)

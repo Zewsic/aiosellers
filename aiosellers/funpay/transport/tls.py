@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup
 
+from ...network import install_async_tls
 from ..core.config import FunPayConfig
 from ..exceptions import RateLimitedError, RequestFailedError, UnauthorizedError
 from ..parsers.home import parse_home
@@ -42,6 +43,8 @@ class FunPayTransport:
 
     def __init__(self, config) -> None:
         from tls_requests import AsyncClient  # type: ignore
+
+        install_async_tls()
 
         self._config = FunPayConfig.from_client(config)
         self.account_id: int | None = None

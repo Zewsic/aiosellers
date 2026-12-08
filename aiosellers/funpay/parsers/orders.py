@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from bs4 import BeautifulSoup
 
 from ..core.constants import BOT_MARK, OLD_BOT_MARK
@@ -140,13 +142,47 @@ def parse_order_api(data: dict) -> OrderSnapshot:
     )
 
 
+def _texts(value) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        found: list[str] = []
+        for item in value.values():
+            found.extend(_texts(item))
+        return found
+    if isinstance(value, list):
+        found = []
+        for item in value:
+            found.extend(_texts(item))
+        return found
+    return []
+
+
+_ARTICLE = re.compile(r"#([0-9a-fA-F]{6})(?![0-9a-fA-F])")
+
+
 def _offer_title(fields) -> str:
+    """Short order title, plus the article tag from the long description.
+
+    FunPay puts the quantity in the first field ("105 бриллиантов") and the
+    lot text, including `#836040`, in `desc` as `{ru, en}` rather than a string.
+    """
     if not isinstance(fields, dict):
         return ""
+    title = ""
     for item in fields.values():
         if not isinstance(item, dict):
             continue
         value = item.get("value")
         if isinstance(value, str) and value.strip():
-            return value.strip()
-    return ""
+            title = value.strip()
+            break
+    desc = fields.get("desc")
+    desc_value = desc.get("value") if isinstance(desc, dict) else desc
+    found = _ARTICLE.findall("\n".join(_texts(desc_value)))
+    if not found:
+        return title
+    tag = "#" + found[-1].lower()
+    if tag in title.lower():
+        return title
+    return f"{title}\n\n{tag}" if title else tag

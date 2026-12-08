@@ -69,16 +69,10 @@ class Item(ApiModel):
             return data
 
         # Extract category.id
-        if "category" in data:
-            category = data.get("category")
-            if isinstance(category, dict) and "id" in category:
-                data["category"] = category.get("id")
-
-        # Extract obtainingType.id
-        if "obtainingType" in data:
-            obtaining_type = data.get("obtainingType")
-            if isinstance(obtaining_type, dict) and "id" in obtaining_type:
-                data["obtainingType"] = obtaining_type.get("id")
+        if "category" in data and isinstance(data.get("category"), dict):
+            data["category"] = data["category"].get("id") or None
+        if "obtainingType" in data and isinstance(data.get("obtainingType"), dict):
+            data["obtainingType"] = data["obtainingType"].get("id") or None
 
         return data
 

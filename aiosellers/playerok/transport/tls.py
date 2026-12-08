@@ -1,6 +1,7 @@
 import os
 from typing import Any, Literal
 
+from ...network import install_async_tls
 from ..core.config import PlayerokConfig
 from ..core.constants import CLOUDFLARE_SIGNATURES
 from ..core.exceptions import CloudflareDetected
@@ -17,6 +18,8 @@ class PlayerokTransport:
         # Lazy import so `aiosellers.playerok` can be imported without optional deps installed
         # (useful for tooling/tests in environments without network access).
         from tls_requests import AsyncClient  # type: ignore
+
+        install_async_tls()
 
         self._access_token = access_token or os.getenv("PLAYEROK_ACCESS_TOKEN")
         self._config = config or PlayerokConfig()

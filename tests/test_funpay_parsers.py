@@ -94,3 +94,28 @@ class FunPayParserTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(lots[0].id, "80321907")
         self.assertEqual(lots[0].price, 3000)
         self.assertEqual(lots[0].description, "3000 бриллиантов")
+
+    def test_order_api_keeps_the_article_from_the_long_description(self) -> None:
+        from aiosellers.funpay.parsers.orders import parse_order_api
+
+        order = parse_order_api(
+            {
+                "order_uid": "J1YF37CP",
+                "status": "paid",
+                "amount": 254.59,
+                "currency": "RUB",
+                "buyer": {"name": "Touch", "user_id": 1},
+                "seller": {"name": "Shop", "user_id": 2},
+                "chat": {"node_name": "297977503"},
+                "type_data": {
+                    "amount": 1,
+                    "fields": {
+                        "quantity": {"value": "105 бриллиантов"},
+                        "desc": {"value": {"ru": "Донат\n\n#836040"}},
+                        "payment_msg": {"value": {"ru": "спасибо #ffffff"}},
+                    },
+                },
+            }
+        )
+        self.assertEqual(order.description, "105 бриллиантов\n\n#836040")
+        self.assertEqual(order.amount, 1)

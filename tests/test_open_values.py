@@ -5,6 +5,7 @@ from aiosellers.playerok.listener import parse_chat_message
 from aiosellers.playerok.schemas import (
     ChatList,
     ChatMessage,
+    ChatMessageList,
     Item,
     ItemLog,
     ItemsSortOptions,
@@ -136,6 +137,43 @@ class OpenEnumTests(unittest.TestCase):
     def test_item_accepts_unknown_status(self) -> None:
         item = Item.model_validate({"id": "i1", "status": "ARCHIVED"})
         self.assertEqual(item.status.value, "ARCHIVED")
+
+    def test_category_objects_without_an_id_keep_the_paid_item(self) -> None:
+        page = ChatMessageList.model_validate(
+            {
+                "messages": [
+                    {
+                        "id": "m1",
+                        "text": "{{ITEM_PAID}}",
+                        "createdAt": "2026-10-27T08:32:00+00:00",
+                        "isRead": False,
+                        "item": {
+                            "id": "item-1",
+                            "name": "105 бриллиантов",
+                            "price": 315,
+                            "category": {
+                                "name": "Бриллианты",
+                                "__typename": "GameCategoryProfile",
+                            },
+                            "obtainingType": {
+                                "name": "Код друга",
+                                "__typename": "GameCategoryObtainingType",
+                            },
+                        },
+                    }
+                ],
+                "pageInfo": {"hasNextPage": False, "endCursor": None},
+                "totalCount": 1,
+            }
+        )
+        item = page.messages[0].item
+        self.assertIsNotNone(item)
+        self.assertEqual(item.id, "item-1")
+        self.assertEqual(item.name, "105 бриллиантов")
+        self.assertIsNone(item.category_id)
+        self.assertIsNone(item.obtaining_type_id)
+        kept = Item.model_validate({"id": "i2", "category": {"id": "cat-1", "name": "Бриллианты"}})
+        self.assertEqual(kept.category_id, "cat-1")
 
 
 class ItemQueryTests(unittest.TestCase):

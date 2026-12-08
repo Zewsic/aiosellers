@@ -1,6 +1,5 @@
 import unittest
 
-
 from aiosellers.funpay.exceptions import MessageNotDeliveredError
 from aiosellers.funpay.raw.chats import RawChats
 
@@ -93,6 +92,45 @@ class FunPaySendTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(MessageNotDeliveredError):
             await RawChats(transport).send(3, "new", None, False)
         self.assertEqual(transport.gets, 0)
+
+    async def test_a_lagging_chat_is_not_posted_again(self) -> None:
+        transport = _Transport([11, 11])
+        transport.posts = 0
+        original = transport.request
+
+        async def request(method, url, **kwargs):
+            data = kwargs.get("data") or {}
+            if method != "GET" and "chat_message" in (data.get("request") or ""):
+                transport.posts += 1
+            if method == "GET":
+                transport.gets += 1
+                return _Response(
+                    {
+                        "chat": {
+                            "node": {"name": "users-5-9"},
+                            "messages": [
+                                {
+                                    "id": 11,
+                                    "author": 5,
+                                    "html": '<div class="chat-msg-text">old</div>',
+                                }
+                            ],
+                        }
+                    }
+                )
+            return await original(method, url, **kwargs)
+
+        transport.request = request
+        sent = await RawChats(transport).send(3, "new", None, False)
+        self.assertEqual(transport.posts, 1)
+        self.assertEqual(sent.id, 12)
+        self.assertEqual(sent.text, "new")
+
+    async def test_an_unknown_tip_is_not_guessed(self) -> None:
+        transport = _Transport([11, 12])
+        transport.account_id = 0
+        with self.assertRaises(MessageNotDeliveredError):
+            await RawChats(transport).send(3, "new", None, False)
 
 
 if __name__ == "__main__":
