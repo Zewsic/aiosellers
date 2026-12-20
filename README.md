@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/release/python-3120/)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
-Asynchronous Python wrapper for working with digital trading platforms. Implemented modules: **PlayerOK**, **FunPay** and **GGSel**.
+Asynchronous Python wrapper for working with digital trading platforms. Implemented modules: **PlayerOK**, **FunPay**, **GGSel** and **Starvell**.
 
 ![Python](logo.png)
 
@@ -101,6 +101,41 @@ async def main():
 
 asyncio.run(main())
 ```
+
+## Quick Start: Starvell
+
+Starvell has two credentials: the Seller API key (`stv_...`) and the website
+`session` cookie. Seller methods accept only the key; website methods
+(profile, chat lookup, offer inventory/uploads, catalogue) accept only the
+cookie. The listener needs both.
+
+```python
+import asyncio
+from aiosellers.starvell import Starvell, StarvellClientConfig
+
+async def main():
+    config = StarvellClientConfig(api_key="stv_...", session="session-cookie-value")
+    async with Starvell(config) as client:
+        me = await client.account.me()
+        profile = await client.account.profile()
+        balance = await client.account.balance()
+        print(me.public_id, profile.user.username, balance.rub_balance)
+
+        async for order in client.orders.iter(status="CREATED"):
+            print(order.id, order.short_id, order.total_price)
+
+        @client.on_new_order
+        async def on_order(event):
+            print("new order", event.order.id)
+
+        await client.start_polling()
+
+asyncio.run(main())
+```
+
+Website session methods require the cookie value only, not the full `Cookie`
+header. The listener connects to Socket.IO and reconciles missed messages,
+sales, reviews and balance through REST after reconnecting.
 
 ---
 

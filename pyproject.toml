@@ -1,6 +1,6 @@
 [project]
 name = "aiosellers"
-version = "0.2.0"
+version = "0.3.0"
 description = "All In One Sellers API - Universal API for various digital trading platforms (such as PlayerOK or FunPay). Provides developers with a convenient way to create bots on any platform."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -10,6 +10,7 @@ dependencies = [
     "lxml>=5",
     "pydantic>=2.12.5",
     "python-dotenv>=1.2.1",
+    "python-socketio[asyncio-client]>=5.11",
     "ruff>=0.14.10",
     "websockets>=14",
     "wrapper-tls-requests>=1.1.9",
